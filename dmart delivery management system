@@ -1,0 +1,268 @@
+Python solution
+# ============================================================
+# Smart Delivery Management System - Assignment 02 (OOP)
+# ============================================================
+# ---------------------- Validation helpers ----------------------
+def _text(value, field_name):
+ """Text cannot be None, empty, or whitespace."""
+ if value is None or not str(value).strip():
+ raise ValueError(f"{field_name} cannot be empty or whitespace.")
+ return str(value).strip()
+def _number(value, field_name):
+ try:
+ return float(value)
+ except (TypeError, ValueError):
+ raise ValueError(f"{field_name} must be a valid number.")
+def _positive(value, field_name):
+ """Number must be greater than 0."""
+ number = _number(value, field_name)
+ if number <= 0:
+ raise ValueError(f"{field_name} must be greater than 0.")
+ return number
+def _non_negative(value, field_name):
+ """Number must be greater than or equal to 0."""
+ number = _number(value, field_name)
+ if number < 0:
+ raise ValueError(f"{field_name} must be greater than or equal to 0.")
+ return number
+# ---------------------- 1. Shipment ----------------------
+class Shipment:
+ shipment_type = "Shipment"
+ def __init__(self, tracking_code, description, weight,
+ delivery_fee, destination, delivery_address):
+ self.tracking_code = tracking_code
+ self.description = description
+ self.weight = weight
+ self.delivery_fee = delivery_fee
+ self.destination = destination
+ self.delivery_address = delivery_address
+ # Every property validates on EVERY assignment (constructor or later).
+ @property
+ def tracking_code(self):
+ return self._tracking_code
+ @tracking_code.setter
+ def tracking_code(self, value):
+ self._tracking_code = _text(value, "Tracking code")
+ @property
+ def description(self):
+ return self._description
+ @description.setter
+ def description(self, value):
+ self._description = _text(value, "Description")
+ @property
+ def weight(self):
+ return self._weight
+ @weight.setter def weight(self, value):
+ self._weight = _positive(value, "Weight")
+ @property
+ def delivery_fee(self):
+ return self._delivery_fee
+ @delivery_fee.setter
+ def delivery_fee(self, value):
+ self._delivery_fee = _positive(value, "Delivery fee")
+ @property
+ def destination(self):
+ return self._destination
+ @destination.setter
+ def destination(self, value):
+ self._destination = _text(value, "Destination")
+ @property
+ def delivery_address(self):
+ return self._delivery_address
+ @delivery_address.setter
+ def delivery_address(self, value):
+ self._delivery_address = _text(value, "Delivery address")
+ # EstimatedCost = DeliveryFee + (Weight * 5)
+ @property
+ def estimated_cost(self):
+ return self.delivery_fee + (self.weight * 5)
+ def update_delivery_fee(self, new_fee):
+ self.delivery_fee = new_fee # validated by the setter
+ def print_shipment(self):
+ print(self.shipment_type)
+ print()
+ print(f"Tracking Code : {self.tracking_code}")
+ print(f"Description : {self.description}")
+ print(f"Weight : {self.weight:g} KG")
+ print(f"Delivery Fee : {self.delivery_fee:g} EGP")
+ self._print_extra()
+ print(f"Destination : {self.destination}")
+ print(f"Delivery Address : {self.delivery_address}")
+ print(f"Estimated Cost : {self.estimated_cost:g} EGP")
+ def _print_extra(self):
+ """Child classes print their additional fields here."""
+ pass
+# ---------------------- 2. Shipment Types ----------------------
+class StandardShipment(Shipment):
+ """No additional properties."""
+ shipment_type = "Standard Shipment"
+class ExpressShipment(Shipment):
+ shipment_type = "Express Shipment"
+ def __init__(self, tracking_code, description, weight,
+ delivery_fee, destination, delivery_address, extra_fee):
+ super().__init__(tracking_code, description, weight,
+ delivery_fee, destination, delivery_address)
+ self.extra_fee = extra_fee
+ @property
+ def extra_fee(self):
+ return self._extra_fee
+ @extra_fee.setter
+ def extra_fee(self, value):
+ self._extra_fee = _non_negative(value, "Extra fee")
+ # Override: DeliveryFee + (Weight * 5) + ExtraFee
+ @property def estimated_cost(self):
+ return self.delivery_fee + (self.weight * 5) + self.extra_fee
+ def _print_extra(self):
+ print(f"Extra Fee : {self.extra_fee:g} EGP")
+class InternationalShipment(Shipment):
+ shipment_type = "International Shipment"
+ def __init__(self, tracking_code, description, weight,
+ delivery_fee, destination, delivery_address,
+ destination_country, customs_fee):
+ super().__init__(tracking_code, description, weight,
+ delivery_fee, destination, delivery_address)
+ self.destination_country = destination_country
+ self.customs_fee = customs_fee
+ @property
+ def destination_country(self):
+ return self._destination_country
+ @destination_country.setter
+ def destination_country(self, value):
+ self._destination_country = _text(value, "Destination country")
+ @property
+ def customs_fee(self):
+ return self._customs_fee
+ @customs_fee.setter
+ def customs_fee(self, value):
+ self._customs_fee = _non_negative(value, "Customs fee")
+ # Override: DeliveryFee + (Weight * 5) + CustomsFee
+ @property
+ def estimated_cost(self):
+ return self.delivery_fee + (self.weight * 5) + self.customs_fee
+ def _print_extra(self):
+ print(f"Destination Country : {self.destination_country}")
+ print(f"Customs Fee : {self.customs_fee:g} EGP")
+# ---------------------- 3. DeliveryCenter ----------------------
+class DeliveryCenter:
+ MAX_SHIPMENTS = 20
+ def __init__(self, center_name):
+ self.center_name = _text(center_name, "Center name")
+ self.__shipments = [] # PRIVATE array (max 20 shipments)
+ # ---- Indexers ----
+ def __getitem__(self, key):
+ """center[0] -> by position, center["SH001"] -> by tracking code."""
+ if isinstance(key, int):
+ return self.__shipments[key]
+ if isinstance(key, str):
+ return self.search_shipment(key)
+ raise TypeError("Index must be an int or a tracking code (str).")
+ def __setitem__(self, index, shipment):
+ if not isinstance(shipment, Shipment):
+ raise TypeError("Only Shipment objects can be stored.")
+ if not isinstance(index, int) or not 0 <= index < len(self.__shipments):
+ raise IndexError("Shipment index out of range.")
+ self.__shipments[index] = shipment
+ def __len__(self):
+ return len(self.__shipments)
+ # ---- Methods ----
+ def add_shipment(self, shipment):
+ if not isinstance(shipment, Shipment):
+ print("Invalid shipment.")
+ return False
+ if len(self.__shipments) >= self.MAX_SHIPMENTS: print("Delivery Center is full. Maximum is 20 shipments.")
+ return False
+ if self.search_shipment(shipment.tracking_code) is not None:
+ print("A shipment with this tracking code already exists.")
+ return False
+ self.__shipments.append(shipment)
+ print("Shipment Added Successfully.")
+ return True
+ def search_shipment(self, tracking_code):
+ for shipment in self.__shipments:
+ if shipment.tracking_code == tracking_code:
+ return shipment
+ return None
+ def remove_shipment(self, tracking_code):
+ for index, shipment in enumerate(self.__shipments):
+ if shipment.tracking_code == tracking_code:
+ del self.__shipments[index]
+ return True
+ return False
+ def print_all_shipments(self):
+ print("\n" + "=" * 44)
+ print(f"Delivery Center : {self.center_name}")
+ print("=" * 44)
+ if not self.__shipments:
+ print("No shipments available.")
+ return
+ for shipment in self.__shipments:
+ print()
+ shipment.print_shipment()
+ print()
+ print("-" * 44)
+# ---------------------- 4. Main ----------------------
+def read_text(prompt):
+ while True:
+ value = input(prompt).strip()
+ if value:
+ return value
+ print("This field cannot be empty. Please try again.")
+def read_number(prompt, allow_zero=False):
+ while True:
+ try:
+ value = float(input(prompt))
+ except ValueError:
+ print("Please enter a valid number.")
+ continue
+ if value > 0 or (allow_zero and value == 0):
+ return value
+ print("Please enter a number " +
+ ("greater than or equal to 0." if allow_zero else "greater than 0."))
+def read_common_data(shipment_type):
+ print(f"\nEnter {shipment_type} Shipment Data")
+ return (
+ read_text("Tracking Code: "),
+ read_text("Description: "),
+ read_number("Weight (KG): "),
+ read_number("Delivery Fee (EGP): "),
+ read_text("Destination: "),
+ read_text("Delivery Address: "),
+ )
+def main():
+ # 1 & 2. Create a DeliveryCenter and read its name
+ center = DeliveryCenter(read_text("Enter Delivery Center Name:\n"))
+ # 3 & 6. One StandardShipment
+ standard = StandardShipment(*read_common_data("Standard"))
+ # 4 & 6. One ExpressShipment common = read_common_data("Express")
+ express = ExpressShipment(*common, read_number("Extra Fee (EGP): ", allow_zero=True))
+ # 5 & 6. One InternationalShipment
+ common = read_common_data("International")
+ country = read_text("Destination Country: ")
+ customs = read_number("Customs Fee (EGP): ", allow_zero=True)
+ international = InternationalShipment(*common, country, customs)
+ # 7. Add the shipments to the delivery center
+ print()
+ center.add_shipment(standard)
+ center.add_shipment(express)
+ center.add_shipment(international)
+ # 8. Print all shipments
+ center.print_all_shipments()
+ # 9. Search for a shipment using an existing tracking code
+ code = read_text("\nEnter Tracking Code to Search: ")
+ found = center.search_shipment(code)
+ if found:
+ print("\nShipment Found:\n")
+ found.print_shipment()
+ else:
+ print("Shipment Not Found.")
+ # 10. Remove one shipment using its tracking code
+ code = read_text("\nEnter Tracking Code to Remove: ")
+ if center.remove_shipment(code):
+ print("Shipment Removed Successfully.")
+ else:
+ print("Shipment Not Found. Nothing was removed.")
+ # 11. Print the remaining shipments
+ print("\nRemaining Shipments:")
+ center.print_all_shipments()
+if __name__ == "__main__":
+ main()
